@@ -19,6 +19,10 @@ if [ $# -lt 1 ]; then
     exit 1
 fi
 
+if [ -n "${INTEROP_CALLS:-}" ]; then
+    printf '@launched\tprograms.stdout\n' > "${INTEROP_CALLS}"
+fi
+
 cd "$1" || exit 1
 
 # Compiling runs none of the program, so it has no use for the caller's pipes.
