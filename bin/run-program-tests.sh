@@ -48,6 +48,7 @@ check() {
     exec 3< "${work_dir}/calls" 4> "${work_dir}/replies"
     while IFS= read -r line <&3; do
         echo "${line}" >> "${work_dir}/received"
+        case "${line}" in @*) continue ;; esac
         printf '%b\n' "${1:-ok}" >&4
         [ $# -gt 0 ] && shift
     done
@@ -64,19 +65,19 @@ output=$(bin/build-program.sh "${maze}" 2>&1)
 report "a program that compiles builds with no output" "0: " "$?: ${output}"
 
 check "calls carry their lines and replies reach the program" "${maze}" \
-    'program_started\t0\nmove\t3\ncan_move\t7\nturn_left\t6' "finished" 3 \
+    '@launched\tprograms.stdout\nprogram_started\t0\nmove\t3\ncan_move\t7\nturn_left\t6' "finished" 3 \
     'ok' 'ok' 'ok\ttrue' 'ok'
 
 check "a false reply takes the other branch" "${maze}" \
-    'program_started\t0\nmove\t3\ncan_move\t7\nturn_right\t5' "finished" 3 \
+    '@launched\tprograms.stdout\nprogram_started\t0\nmove\t3\ncan_move\t7\nturn_right\t5' "finished" 3 \
     'ok' 'ok' 'ok\tfalse' 'ok'
 
 check "an error reply stops the program with exit code 1" "${maze}" \
-    'program_started\t0\nmove\t3' "" 1 \
+    '@launched\tprograms.stdout\nprogram_started\t0\nmove\t3' "" 1 \
     'ok' 'error\tYou walked into a wall'
 
 check "a done reply stops the program with exit code 0" "${maze}" \
-    'program_started\t0\nmove\t3' "" 0 \
+    '@launched\tprograms.stdout\nprogram_started\t0\nmove\t3' "" 0 \
     'ok' 'done'
 
 broken=$(copy_of compile-error)
