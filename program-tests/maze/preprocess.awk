@@ -88,10 +88,14 @@ $0 ~ import {
       rest = substr(rest, RLENGTH + 1)
       name = token
       sub(/^.*~/, "", name)
-      if (name in twins && rest !~ suffix)
-        out = out "(" token "At " NR ")"
-      else
+      if (!(name in twins) || rest ~ suffix)
         out = out token
+      else if (out ~ ("^[ \t]*[A-Za-z]+" binding "[ \t]*$") && rest ~ /^[ \t]*(#|$)/)
+        # Step ← Move is a function and Free ← CanMove is a value that is worked out once.
+        # Brackets would make both a function, so this one form goes without them.
+        out = out token "At " NR
+      else
+        out = out "(" token "At " NR ")"
     } else {
       take(1)
     }
