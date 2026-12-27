@@ -5,4 +5,6 @@
 /.gitignore
 /bin/
 !bin/run.sh
+!bin/build-program.sh
+!bin/run-program.sh
 /tests/

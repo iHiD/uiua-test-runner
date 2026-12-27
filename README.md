@@ -66,6 +66,20 @@ There are two scripts you can use to benchmark the test runner:
 These scripts can give a rough estimation of the test runner's performance.
 Bear in mind though that the performance on Exercism's production servers is often lower.
 
+## Run a program
+
+`bin/build-program.sh <program-dir>` compiles `main.ua` in that directory once, with `uiua build`, and leaves the result in `<program-dir>/.build/main.uasm`.
+A program that compiles prints nothing.
+A program with a compile error prints Uiua's own message, which names the line, and the script exits with 1.
+`bin/run-program.sh <program-dir>` runs the built program once, with `uiua run`, from that directory.
+The caller sets `INTEROP_CALLS` and `INTEROP_REPLIES` to the paths of two named pipes before it starts the script, and the program's library uses them.
+The program's output, error output and exit code are Uiua's own.
+
+If the directory holds a `preprocess.awk`, the build script runs it over `main.ua` and compiles what it prints, so a caller's library can add the line number to each call.
+If the rewritten program doesn't compile, the build keeps the program as the student wrote it.
+
+`bin/run-program-tests.sh` tests both scripts with the programs in `program-tests`, and `bin/run-tests-in-docker.sh` runs it after the golden tests.
+
 [test-runners]: https://github.com/exercism/docs/tree/main/building/tooling/test-runners
 [golden]: https://ro-che.info/articles/2017-12-04-golden-tests
 [exercism]: https://exercism.org
