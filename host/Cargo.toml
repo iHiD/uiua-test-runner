@@ -1,0 +1,12 @@
+[package]
+name = "worlds-uiua"
+version = "0.1.0"
+edition = "2021"
+
+# The features match the ones that `cargo install uiua` builds into the `uiua` command,
+# apart from those that only the command itself, a window, a terminal or a network uses.
+[dependencies]
+uiua = { version = "=0.19.0", default-features = false, features = ["native_sys", "batteries", "opt"] }
+
+[profile.release]
+debug = false

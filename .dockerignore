@@ -8,3 +8,4 @@
 !bin/build-program.sh
 !bin/run-program.sh
 /tests/
+/host/target/

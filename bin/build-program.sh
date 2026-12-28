@@ -20,7 +20,7 @@ if [ $# -lt 1 ]; then
 fi
 
 if [ -n "${INTEROP_CALLS:-}" ]; then
-    printf '@launched\tprograms.stdout\n' > "${INTEROP_CALLS}"
+    printf '@launched\tprograms.stdout\tprograms.executed_lines\n' > "${INTEROP_CALLS}"
 fi
 
 cd "$1" || exit 1
@@ -31,7 +31,8 @@ unset INTEROP_CALLS INTEROP_REPLIES
 mkdir -p .build
 
 # Compile the program as the student wrote it, so an error shows the student's own text.
-uiua build --output .build/main.uasm main.ua || exit 1
+# worlds-uiua compiles as `uiua build` does, with the same version of Uiua.
+worlds-uiua build main.ua .build/main.uasm || exit 1
 
 # A caller's library can come with preprocess.awk, which rewrites the program
 # so that each call to the library carries its line number.
@@ -40,7 +41,7 @@ uiua build --output .build/main.uasm main.ua || exit 1
 if [ -f preprocess.awk ] &&
     cp ./*.ua .build/ &&
     awk -f preprocess.awk main.ua > .build/main.ua &&
-    (cd .build && uiua build --output line-numbers.uasm main.ua) > /dev/null 2>&1; then
+    (cd .build && worlds-uiua build main.ua line-numbers.uasm) > /dev/null 2>&1; then
     mv .build/line-numbers.uasm .build/main.uasm
 fi
 

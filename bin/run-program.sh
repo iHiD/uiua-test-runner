@@ -25,7 +25,9 @@ fi
 # the pipe until it closes also reads the program's calls.
 if [ -n "${INTEROP_CALLS:-}" ]; then
     exec 9> "${INTEROP_CALLS}"
-    printf '@launched\tprograms.stdout\n' >&9
+    printf '@launched\tprograms.stdout\tprograms.executed_lines\n' >&9
+    # worlds-uiua sends the lines and bindings of main.ua on this descriptor.
+    export WORLDS_EVENTS_FD=9
 fi
 
 cd "$1" || exit 1
@@ -35,4 +37,4 @@ if [ ! -f .build/main.uasm ]; then
     exit 1
 fi
 
-exec uiua run .build/main.uasm
+exec worlds-uiua run .build/main.uasm
