@@ -75,7 +75,7 @@ A program with a compile error prints Uiua's own message, which names the line, 
 The caller sets `INTEROP_CALLS` and `INTEROP_REPLIES` to the paths of two named pipes before it starts the script, and the program's library uses them.
 The program's output, error output and exit code are Uiua's own.
 
-`bin/build-program.sh` and `bin/run-program.sh` each start by sending one line on the calls pipe, which names the runner's features: `@launched`, `programs.stdout` and `programs.executed_lines`, separated by tabs.
+`bin/build-program.sh` and `bin/run-program.sh` each start by sending one line on the calls pipe, which names the runner's features: `@launched`, `programs.stdout`, `programs.executed_lines` and `programs.structured_errors`, separated by tabs.
 
 If the directory holds a `preprocess.awk`, the build script runs it over `main.ua` and compiles what it prints, so a caller's library can add the line number to each call.
 If the rewritten program doesn't compile, the build keeps the program as the student wrote it.
@@ -100,6 +100,18 @@ Each one leaves the stack as it was, so the program computes the same results.
 
 Uiua works out code with no side effects while it compiles, so a line such as `⍥(+1) 5 0` leaves no code to run and sends no line.
 The host reads the compiled tree, whose nodes change between versions of Uiua, so a Uiua upgrade needs the program tests run again.
+
+Both `worlds-uiua build` and `worlds-uiua run` send each error on the calls pipe as `@error_raised`, and print Uiua's own message to stderr as before.
+
+- A parse error has the kind `syntax`, and the parse error's kind (such as `Expected`) as its type.
+  If there are several, only the first is sent, because the others are often caused by it.
+- Any other error from the compiler, such as an unknown name, has the kind `compile`.
+  The compiler can find several, and they are sent in the order of their lines.
+- An error while the program runs has the kind `runtime`.
+  An error from `⍤` (assert) has the type `assert`, and other errors have no type, because Uiua gives them only a message.
+  A `@error_frame_added` follows for each function that the error was inside, with the line of the call, innermost first.
+- Each error has `file`, `start_column`, `end_line` and `end_column`.
+  If the error is in another file, such as the world's library, its line is that of the first call in `main.ua` that led to it.
 
 `bin/run-program-tests.sh` tests both scripts with the programs in `program-tests`, and `bin/run-tests-in-docker.sh` runs it after the golden tests.
 

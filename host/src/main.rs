@@ -3,9 +3,10 @@
 //   worlds-uiua build main.ua .build/main.uasm   compiles as `uiua build --output .build/main.uasm main.ua` does
 //   worlds-uiua run .build/main.uasm             runs as `uiua run .build/main.uasm` does
 //
-// If WORLDS_EVENTS_FD names an open file descriptor, `run` instruments the program first,
-// so that it sends the engine's events on that descriptor.
+// If WORLDS_EVENTS_FD names an open file descriptor, both send their errors on it as events,
+// and `run` instruments the program first, so that it sends its lines on it too.
 
+mod errors;
 mod events;
 mod trace;
 
@@ -13,7 +14,8 @@ use std::{fs, path::Path, process::exit};
 
 use uiua::*;
 
-fn fail<T>(e: UiuaError) -> T {
+fn fail<T>(e: UiuaError, while_compiling: bool) -> T {
+    errors::send(&e, while_compiling);
     eprintln!("{}", e.report());
     exit(1)
 }
@@ -23,7 +25,7 @@ fn build(source: &Path, output: &Path) {
         .mode(RunMode::Normal)
         .print_diagnostics(true)
         .load_file(source)
-        .unwrap_or_else(fail)
+        .unwrap_or_else(|e| fail(e, true))
         .finish();
     if let Err(e) = fs::write(output, asm.to_uasm()) {
         eprintln!("Failed to write assembly: {e}");
@@ -47,7 +49,7 @@ fn run(path: &Path) {
         trace::instrument_assembly(&mut asm, &hooks);
     }
     let mut rt = Uiua::with_native_sys().with_file_path(path);
-    rt.run_asm(asm).unwrap_or_else(fail);
+    rt.run_asm(asm).unwrap_or_else(|e| fail(e, false));
     print_stack_lines(&rt.take_stack_lines(), true);
 }
 

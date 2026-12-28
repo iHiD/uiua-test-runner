@@ -25,8 +25,8 @@ fi
 # the pipe until it closes also reads the program's calls.
 if [ -n "${INTEROP_CALLS:-}" ]; then
     exec 9> "${INTEROP_CALLS}"
-    printf '@launched\tprograms.stdout\tprograms.executed_lines\n' >&9
-    # worlds-uiua sends the lines and bindings of main.ua on this descriptor.
+    printf '@launched\tprograms.stdout\tprograms.executed_lines\tprograms.structured_errors\n' >&9
+    # worlds-uiua sends the lines, bindings and errors of main.ua on this descriptor.
     export WORLDS_EVENTS_FD=9
 fi
 
