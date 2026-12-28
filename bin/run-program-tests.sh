@@ -30,6 +30,14 @@ copy_of() {
     echo "${copy}"
 }
 
+# Copies a program's main.ua to a new folder, next to the maze's library.
+maze_program() {
+    copy=$(copy_of maze)
+    cp "program-tests/$1/main.ua" "${copy}"
+    bin/build-program.sh "${copy}" > /dev/null 2>&1
+    echo "${copy}"
+}
+
 # Runs the program, answers each call with the next argument (or "ok" once
 # they run out), and compares the calls, the output and the exit code.
 check() {
@@ -65,20 +73,34 @@ output=$(bin/build-program.sh "${maze}" 2>&1)
 report "a program that compiles builds with no output" "0: " "$?: ${output}"
 
 check "calls carry their lines and replies reach the program" "${maze}" \
-    '@launched\tprograms.stdout\nprogram_started\t0\nmove\t3\ncan_move\t7\nturn_left\t6' "finished" 3 \
+    '@launched\tprograms.stdout\tprograms.executed_lines\nprogram_started\t0\n@line_started\t3\nmove\t3\n@line_started\t7\ncan_move\t7\n@line_started\t4\n@line_started\t6\nturn_left\t6\n@line_started\t8\n@line_started\t9' "finished" 3 \
     'ok' 'ok' 'ok\ttrue' 'ok'
 
 check "a false reply takes the other branch" "${maze}" \
-    '@launched\tprograms.stdout\nprogram_started\t0\nmove\t3\ncan_move\t7\nturn_right\t5' "finished" 3 \
+    '@launched\tprograms.stdout\tprograms.executed_lines\nprogram_started\t0\n@line_started\t3\nmove\t3\n@line_started\t7\ncan_move\t7\n@line_started\t4\n@line_started\t5\nturn_right\t5\n@line_started\t8\n@line_started\t9' "finished" 3 \
     'ok' 'ok' 'ok\tfalse' 'ok'
 
 check "an error reply stops the program with exit code 1" "${maze}" \
-    '@launched\tprograms.stdout\nprogram_started\t0\nmove\t3' "" 1 \
+    '@launched\tprograms.stdout\tprograms.executed_lines\nprogram_started\t0\n@line_started\t3\nmove\t3' "" 1 \
     'ok' 'error\tYou walked into a wall'
 
 check "a done reply stops the program with exit code 0" "${maze}" \
-    '@launched\tprograms.stdout\nprogram_started\t0\nmove\t3' "" 0 \
+    '@launched\tprograms.stdout\tprograms.executed_lines\nprogram_started\t0\n@line_started\t3\nmove\t3' "" 0 \
     'ok' 'done'
+
+lines=$(maze_program lines)
+check "lines, bindings and loop passes are sent as they run" "${lines}" \
+    '@launched\tprograms.stdout\tprograms.executed_lines\nprogram_started\t0\n@line_started\t2\n@variable_changed\t2\tSteps\t2\n@line_started\t8\n@line_started\t3\nmove\t3\n@line_started\t3\nmove\t3\n@line_started\t9\ncan_move\t9\n@variable_changed\t9\tFree\t1\n@line_started\t10\n@line_started\t5\nturn_left\t5\n@line_started\t6\nturn_left\t6\n@line_started\t11' "pass
+pass" 0 \
+    'ok' 'ok' 'ok' 'ok\ttrue'
+
+limit=$(maze_program line-limit)
+# The world call on line 5 gives the loop on line 2 a value that is only known at run time,
+# so Uiua can't work the loop out while it compiles. Its body takes turns on lines 3 and 4.
+lines_sent=$(seq 9998 | awk '{ printf "@line_started\\t%d\\n", NR % 2 ? 3 : 4 }')
+check "after 10,000 lines the program goes on with no line events" "${limit}" \
+    "@launched\\tprograms.stdout\\tprograms.executed_lines\\nprogram_started\\t0\\n@line_started\\t5\\ncan_move\\t5\\n@line_started\\t2\\n${lines_sent}@lines_stopped\\t3\\nmove\\t6" "" 0 \
+    'ok' 'ok\ttrue'
 
 broken=$(copy_of compile-error)
 output=$(bin/build-program.sh "${broken}" 2>&1)

@@ -68,17 +68,38 @@ Bear in mind though that the performance on Exercism's production servers is oft
 
 ## Run a program
 
-`bin/build-program.sh <program-dir>` compiles `main.ua` in that directory once, with `uiua build`, and leaves the result in `<program-dir>/.build/main.uasm`.
+`bin/build-program.sh <program-dir>` compiles `main.ua` in that directory once, with `worlds-uiua build`, and leaves the result in `<program-dir>/.build/main.uasm`.
 A program that compiles prints nothing.
 A program with a compile error prints Uiua's own message, which names the line, and the script exits with 1.
-`bin/run-program.sh <program-dir>` runs the built program once, with `uiua run`, from that directory.
+`bin/run-program.sh <program-dir>` runs the built program once, with `worlds-uiua run`, from that directory.
 The caller sets `INTEROP_CALLS` and `INTEROP_REPLIES` to the paths of two named pipes before it starts the script, and the program's library uses them.
 The program's output, error output and exit code are Uiua's own.
 
-`bin/build-program.sh` and `bin/run-program.sh` each start by sending one line on the calls pipe, which names the runner's feature: `@launched`, then `programs.stdout`, separated by tabs.
+`bin/build-program.sh` and `bin/run-program.sh` each start by sending one line on the calls pipe, which names the runner's features: `@launched`, `programs.stdout` and `programs.executed_lines`, separated by tabs.
 
 If the directory holds a `preprocess.awk`, the build script runs it over `main.ua` and compiles what it prints, so a caller's library can add the line number to each call.
 If the rewritten program doesn't compile, the build keeps the program as the student wrote it.
+
+### The worlds host
+
+`worlds-uiua` is a small Rust program in `host/`, built on the `uiua` 0.19.0 crate, and the Dockerfile builds it beside the `uiua` command.
+`worlds-uiua build` compiles as `uiua build` does, and `worlds-uiua run` runs a built program as `uiua run` does, with Uiua's own compiler and interpreter.
+
+When `bin/run-program.sh` has a calls pipe, `worlds-uiua run` changes the compiled program before it runs it, so that it reports what `main.ua` does on that pipe.
+It adds Rust functions to the compiled tree with `Compiler::create_function`.
+Each one leaves the stack as it was, so the program computes the same results.
+
+- It sends `@line_started` before the first node of each line of `main.ua`, in every function and every modifier's body.
+  The body of a loop, such as `⍥` or `≡`, sends its line on each pass.
+  If a line sends its number again with nothing in between, such as a loop on one line with no world call, it sends it once.
+- It sends `@variable_changed` for each top-level binding of `main.ua` that holds a value, with the value as `&s` shows it.
+  A binding worked out at run time, such as `Free ← CanMove`, is sent as it is bound.
+  Uiua works out a binding such as `Steps ← 2` while it compiles, so it is sent with its line before the first node of a later line.
+  Values on the stack aren't sent.
+- After 10,000 lines, it sends `@lines_stopped` and the program goes on with no line events.
+
+Uiua works out code with no side effects while it compiles, so a line such as `⍥(+1) 5 0` leaves no code to run and sends no line.
+The host reads the compiled tree, whose nodes change between versions of Uiua, so a Uiua upgrade needs the program tests run again.
 
 `bin/run-program-tests.sh` tests both scripts with the programs in `program-tests`, and `bin/run-tests-in-docker.sh` runs it after the golden tests.
 

@@ -1,16 +1,21 @@
-# Everything from here until WORKDIR should be kept in sync with the analyzer.
+# Everything from here until WORKDIR should be kept in sync with the analyzer, apart from the worlds host.
 FROM rust:1.100.0-alpine3.23@sha256:9577a4edf61be25721f5fa4006ad463b83ea52c0a17c6e6b673c72c794aee738 AS builder
 
 RUN apk add --no-cache linux-headers make musl-dev
 
 RUN cargo install uiua@0.19.0
 
+# The worlds host, which builds and runs a program for the worlds engine with the same version of Uiua.
+COPY host /opt/worlds-uiua
+RUN cargo build --release --locked --manifest-path /opt/worlds-uiua/Cargo.toml
+
 FROM alpine:3.24.4@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
 
 RUN apk add --no-cache jq
 
 COPY --from=builder /usr/local/cargo/bin/uiua /usr/local/bin
-# Everything until here should be kept in sync with the analyzer.
+# Everything until here should be kept in sync with the analyzer, apart from the worlds host.
+COPY --from=builder /opt/worlds-uiua/target/release/worlds-uiua /usr/local/bin
 
 WORKDIR /opt/test-runner
 COPY . .
