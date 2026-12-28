@@ -75,7 +75,7 @@ A program with a compile error prints Uiua's own message, which names the line, 
 The caller sets `INTEROP_CALLS` and `INTEROP_REPLIES` to the paths of two named pipes before it starts the script, and the program's library uses them.
 The program's output, error output and exit code are Uiua's own.
 
-`bin/build-program.sh` and `bin/run-program.sh` each start by sending one line on the calls pipe, which names the runner's features: `@launched`, `programs.stdout` and `programs.executed_lines`, separated by tabs.
+`bin/build-program.sh` and `bin/run-program.sh` each start by sending one line on the calls pipe, which names the runner's features: `@launched`, `programs.stdout`, `programs.executed_lines` and `programs.stdout_per_line`, separated by tabs.
 
 If the directory holds a `preprocess.awk`, the build script runs it over `main.ua` and compiles what it prints, so a caller's library can add the line number to each call.
 If the rewritten program doesn't compile, the build keeps the program as the student wrote it.
@@ -97,6 +97,10 @@ Each one leaves the stack as it was, so the program computes the same results.
   Uiua works out a binding such as `Steps ← 2` while it compiles, so it is sent with its line before the first node of a later line.
   Values on the stack aren't sent.
 - After 10,000 lines, it sends `@lines_stopped` and the program goes on with no line events.
+- It puts a Rust function in place of each `&p`, `&pf` and `&s`, which sends `@stdout_written` with the line the print is written on, then prints as Uiua does.
+  So a print on a line that a call has just returned into, such as `&p Twice 8`, has its own line.
+  A print in another file, such as the world's library, is sent with no line.
+  Text written to the stdout handle with `&w`, and the output of `?`, reach stdout with no event.
 
 Uiua works out code with no side effects while it compiles, so a line such as `⍥(+1) 5 0` leaves no code to run and sends no line.
 The host reads the compiled tree, whose nodes change between versions of Uiua, so a Uiua upgrade needs the program tests run again.
