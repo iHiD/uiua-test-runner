@@ -8,7 +8,7 @@
 
 # Output:
 # Nothing if the program compiles.
-# Otherwise Uiua's errors on the error output, and exit code 1.
+# Otherwise Uiua's errors on the error output, each error as @error_raised on the calls pipe, and exit code 1.
 # The built program is left in .build/main.uasm inside the folder.
 
 # Example:
@@ -19,8 +19,12 @@ if [ $# -lt 1 ]; then
     exit 1
 fi
 
+# A failed build sends its errors as events on this descriptor.
+events_fd=
 if [ -n "${INTEROP_CALLS:-}" ]; then
-    printf '@launched\tprograms.stdout\tprograms.executed_lines\n' > "${INTEROP_CALLS}"
+    exec 9> "${INTEROP_CALLS}"
+    printf '@launched\tprograms.stdout\tprograms.executed_lines\tprograms.structured_errors\n' >&9
+    events_fd=9
 fi
 
 cd "$1" || exit 1
@@ -32,7 +36,7 @@ mkdir -p .build
 
 # Compile the program as the student wrote it, so an error shows the student's own text.
 # worlds-uiua compiles as `uiua build` does, with the same version of Uiua.
-worlds-uiua build main.ua .build/main.uasm || exit 1
+WORLDS_EVENTS_FD="${events_fd}" worlds-uiua build main.ua .build/main.uasm || exit 1
 
 # A caller's library can come with preprocess.awk, which rewrites the program
 # so that each call to the library carries its line number.
