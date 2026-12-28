@@ -7,6 +7,7 @@
 // so that it sends the engine's events on that descriptor.
 
 mod events;
+mod stdout;
 mod trace;
 
 use std::{fs, path::Path, process::exit};

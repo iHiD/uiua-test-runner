@@ -9,7 +9,7 @@ use std::{collections::HashMap, sync::Mutex};
 
 use uiua::*;
 
-use crate::events;
+use crate::{events, stdout::Prints};
 
 pub const LINE_LIMIT: usize = 10_000;
 
@@ -67,6 +67,7 @@ pub fn line_in_main(asm: &Assembly, span: Option<usize>) -> Option<usize> {
 pub struct Hooks {
     start: HashMap<usize, Node>,
     binding: HashMap<usize, Node>,
+    prints: Prints,
     // Goes before every `&w`, in any file, because world calls are written with it.
     write: Node,
     // Top-level constants of main.ua, which Uiua works out while it compiles, sorted by line.
@@ -96,7 +97,7 @@ impl Hooks {
             something_happened();
             Ok(())
         });
-        let mut hooks = Hooks { start: HashMap::new(), binding: HashMap::new(), write: Node::Call(write, 0), constants: Vec::new() };
+        let mut hooks = Hooks { start: HashMap::new(), binding: HashMap::new(), prints: Prints::new(comp, max_line), write: Node::Call(write, 0), constants: Vec::new() };
         for line in 1..=max_line {
             let f = comp.create_function((0, 0), move |_| {
                 start_line(line);
@@ -172,6 +173,9 @@ fn instrument(node: &mut Node, asm: &Assembly, hooks: &Hooks, last: Option<usize
             Node::BindGlobal { index, .. } => out.extend(hooks.binding.get(index).cloned()),
             Node::Prim(Primitive::Sys(SysOp::Write), _) => out.push(hooks.write.clone()),
             _ => {}
+        }
+        if let Some(print) = hooks.prints.replacement(&item, line) {
+            item = print;
         }
         let inner = if runs_body_repeatedly(&item) { None } else { last };
         for sub in item.sub_nodes_mut() {
