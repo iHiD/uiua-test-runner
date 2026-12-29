@@ -8,6 +8,7 @@
 
 mod errors;
 mod events;
+mod stdout;
 mod trace;
 
 use std::{fs, path::Path, process::exit};

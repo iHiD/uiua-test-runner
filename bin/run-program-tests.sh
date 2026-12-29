@@ -55,7 +55,7 @@ check() {
 
     exec 3< "${work_dir}/calls" 4> "${work_dir}/replies"
     while IFS= read -r line <&3; do
-        echo "${line}" >> "${work_dir}/received"
+        printf '%s\n' "${line}" >> "${work_dir}/received"
         case "${line}" in @*) continue ;; esac
         printf '%b\n' "${1:-ok}" >&4
         [ $# -gt 0 ] && shift
@@ -73,24 +73,24 @@ output=$(bin/build-program.sh "${maze}" 2>&1)
 report "a program that compiles builds with no output" "0: " "$?: ${output}"
 
 check "calls carry their lines and replies reach the program" "${maze}" \
-    '@launched\tprograms.stdout\tprograms.executed_lines\tprograms.structured_errors\nprogram_started\t0\n@line_started\t3\nmove\t3\n@line_started\t7\ncan_move\t7\n@line_started\t4\n@line_started\t6\nturn_left\t6\n@line_started\t8\n@line_started\t9' "finished" 3 \
+    '@launched\tprograms.stdout\tprograms.executed_lines\tprograms.structured_errors\tprograms.stdout_per_line\nprogram_started\t0\n@line_started\t3\nmove\t3\n@line_started\t7\ncan_move\t7\n@line_started\t4\n@line_started\t6\nturn_left\t6\n@line_started\t8\n@stdout_written\t8\tfinished\\n\n@line_started\t9' "finished" 3 \
     'ok' 'ok' 'ok\ttrue' 'ok'
 
 check "a false reply takes the other branch" "${maze}" \
-    '@launched\tprograms.stdout\tprograms.executed_lines\tprograms.structured_errors\nprogram_started\t0\n@line_started\t3\nmove\t3\n@line_started\t7\ncan_move\t7\n@line_started\t4\n@line_started\t5\nturn_right\t5\n@line_started\t8\n@line_started\t9' "finished" 3 \
+    '@launched\tprograms.stdout\tprograms.executed_lines\tprograms.structured_errors\tprograms.stdout_per_line\nprogram_started\t0\n@line_started\t3\nmove\t3\n@line_started\t7\ncan_move\t7\n@line_started\t4\n@line_started\t5\nturn_right\t5\n@line_started\t8\n@stdout_written\t8\tfinished\\n\n@line_started\t9' "finished" 3 \
     'ok' 'ok' 'ok\tfalse' 'ok'
 
 check "an error reply stops the program with exit code 1" "${maze}" \
-    '@launched\tprograms.stdout\tprograms.executed_lines\tprograms.structured_errors\nprogram_started\t0\n@line_started\t3\nmove\t3' "" 1 \
+    '@launched\tprograms.stdout\tprograms.executed_lines\tprograms.structured_errors\tprograms.stdout_per_line\nprogram_started\t0\n@line_started\t3\nmove\t3' "" 1 \
     'ok' 'error\tYou walked into a wall'
 
 check "a done reply stops the program with exit code 0" "${maze}" \
-    '@launched\tprograms.stdout\tprograms.executed_lines\tprograms.structured_errors\nprogram_started\t0\n@line_started\t3\nmove\t3' "" 0 \
+    '@launched\tprograms.stdout\tprograms.executed_lines\tprograms.structured_errors\tprograms.stdout_per_line\nprogram_started\t0\n@line_started\t3\nmove\t3' "" 0 \
     'ok' 'done'
 
 lines=$(maze_program lines)
 check "lines, bindings and loop passes are sent as they run" "${lines}" \
-    '@launched\tprograms.stdout\tprograms.executed_lines\tprograms.structured_errors\nprogram_started\t0\n@line_started\t2\n@variable_changed\t2\tSteps\t2\n@line_started\t8\n@line_started\t3\nmove\t3\n@line_started\t3\nmove\t3\n@line_started\t9\ncan_move\t9\n@variable_changed\t9\tFree\t1\n@line_started\t10\n@line_started\t5\nturn_left\t5\n@line_started\t6\nturn_left\t6\n@line_started\t11' "pass
+    '@launched\tprograms.stdout\tprograms.executed_lines\tprograms.structured_errors\tprograms.stdout_per_line\nprogram_started\t0\n@line_started\t2\n@variable_changed\t2\tSteps\t2\n@line_started\t8\n@line_started\t3\nmove\t3\n@line_started\t3\nmove\t3\n@line_started\t9\ncan_move\t9\n@variable_changed\t9\tFree\t1\n@line_started\t10\n@line_started\t5\nturn_left\t5\n@line_started\t6\nturn_left\t6\n@line_started\t11\n@stdout_written\t11\tpass\\n\n@line_started\t11\n@stdout_written\t11\tpass\\n' "pass
 pass" 0 \
     'ok' 'ok' 'ok' 'ok\ttrue'
 
@@ -99,8 +99,13 @@ limit=$(maze_program line-limit)
 # so Uiua can't work the loop out while it compiles. Its body takes turns on lines 3 and 4.
 lines_sent=$(seq 9998 | awk '{ printf "@line_started\\t%d\\n", NR % 2 ? 3 : 4 }')
 check "after 10,000 lines the program goes on with no line events" "${limit}" \
-    "@launched\\tprograms.stdout\\tprograms.executed_lines\\tprograms.structured_errors\\nprogram_started\\t0\\n@line_started\\t5\\ncan_move\\t5\\n@line_started\\t2\\n${lines_sent}@lines_stopped\\t3\\nmove\\t6" "" 0 \
+    "@launched\\tprograms.stdout\\tprograms.executed_lines\\tprograms.structured_errors\\tprograms.stdout_per_line\\nprogram_started\\t0\\n@line_started\\t5\\ncan_move\\t5\\n@line_started\\t2\\n${lines_sent}@lines_stopped\\t3\\nmove\\t6" "" 0 \
     'ok' 'ok\ttrue'
+
+prints=$(maze_program prints)
+check "each print is sent with the line it was written on" "${prints}" \
+    '@launched\tprograms.stdout\tprograms.executed_lines\tprograms.structured_errors\tprograms.stdout_per_line\nprogram_started\t0\n@line_started\t7\n@line_started\t4\n@stdout_written\t4\thalf\\n\n@line_started\t5\n@line_started\t2\n@stdout_written\t7\t9\\n\n@line_started\t8\n@stdout_written\t8\ta\n@line_started\t8\n@stdout_written\t8\ta\n@line_started\t9\n@stdout_written\t9\t[1 2]\\n\n@line_started\t10\nmove\t10\n@line_started\t11\n@stdout_written\t11\tmulti\\nline\\n' \
+    "$(printf 'half\n9\naa[1 2]\nmulti\nline')" 0
 
 broken=$(copy_of compile-error)
 output=$(bin/build-program.sh "${broken}" 2>&1)
@@ -125,7 +130,7 @@ report "a syntax error is sent with the parse error's kind as its type" \
 
 failing=$(maze_program runtime-error)
 check "a run-time error is sent with the functions it was inside" "${failing}" \
-    '@launched\tprograms.stdout\tprograms.executed_lines\tprograms.structured_errors\nprogram_started\t0\n@line_started\t6\nmove\t6\n@line_started\t7\n@line_started\t3\nturn_left\t3\n@line_started\t4\n@error_raised\truntime\t4\tassert\todd\tfile\tmain.ua\tstart_column\t3\tend_line\t4\tend_column\t4\n@error_frame_added\t7\tmain.ua\tTurn' \
+    '@launched\tprograms.stdout\tprograms.executed_lines\tprograms.structured_errors\tprograms.stdout_per_line\nprogram_started\t0\n@line_started\t6\nmove\t6\n@line_started\t7\n@line_started\t3\nturn_left\t3\n@line_started\t4\n@error_raised\truntime\t4\tassert\todd\tfile\tmain.ua\tstart_column\t3\tend_line\t4\tend_column\t4\n@error_frame_added\t7\tmain.ua\tTurn' \
     "$(printf 'Error: odd\n  at main.ua:4:3\n4 |   ⍤"odd" =0◿2\n      ─\n  in Turn at main.ua:7:1')" 1
 
 output=$(bin/run-program.sh "${broken}" 2>&1)
